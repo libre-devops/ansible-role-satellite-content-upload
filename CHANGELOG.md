@@ -4,6 +4,8 @@ Notable changes to this role. The format follows [Keep a Changelog](https://keep
 
 ## Unreleased
 
+## 1.1.0 - 2026-12-01
+
 ### Added
 
 - A promotion can name its content view version by number (`version`) instead of by environment (`from`), with `force` to promote past the lifecycle path's order, so an earlier version can go back to Test for a rollback. The argument specification refuses a promotion with both or neither.
