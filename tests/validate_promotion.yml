@@ -1,0 +1,22 @@
+---
+# One promotion the argument specification must refuse (__validate_promotion).
+- name: Promote with a bad promotion
+  block:
+    - name: Run the promote entry point
+      ansible.builtin.include_role:
+        name: libre_devops.satellite_content_upload
+        tasks_from: promote
+      vars:
+        satellite_content_upload_promotions: ["{{ __validate_promotion }}"]
+
+    - name: Fail if the promotion was accepted
+      ansible.builtin.fail:
+        msg: "The promotion was accepted: {{ __validate_promotion }}"
+  rescue:
+    - name: Check the argument specification refused it
+      ansible.builtin.assert:
+        that:
+          - ansible_failed_result.msg | default('') is search('from|version')
+            or (ansible_failed_result.argument_errors | default([]) | join(' ')) is search('from|version')
+        fail_msg: "Refused for another reason: {{ ansible_failed_result.msg | default('') }}"
+        quiet: true

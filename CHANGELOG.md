@@ -4,6 +4,11 @@ Notable changes to this role. The format follows [Keep a Changelog](https://keep
 
 ## Unreleased
 
+### Added
+
+- A promotion can name its content view version by number (`version`) instead of by environment (`from`), with `force` to promote past the lifecycle path's order, so an earlier version can go back to Test for a rollback. The argument specification refuses a promotion with both or neither.
+- A promotion's `description` replaces the promoted version's description, for example with the test summary that cleared it. Set through Katello's API after the promotion, since `theforeman.foreman.content_view_version` sets one only when it publishes; a version that already has it is left alone.
+
 ## 1.0.0 - 2026-11-12
 
 ### Added

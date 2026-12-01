@@ -18,7 +18,7 @@ Uploads RPMs (and other content) to Red Hat Satellite or Foreman with Katello, p
 
 ---
 
-> **Status:** linted, syntax-checked and argument-validated in CI. Not yet run against a real Satellite: test with `just live` before relying on it.
+> **Status:** linted, syntax-checked and argument-validated in CI. Run live on 1 December 2026 against Katello 5.0.1 (deployed with foremanctl), the upstream of Satellite, with `theforeman.foreman` 6.0.0 and `ansible-core` 2.21.5: uploads to upload-only yum repositories, publishing, promotion by environment and, for a rollback, by version with `force`, and descriptions on promotion. Not yet run against Red Hat Satellite itself: test with `just live` before relying on it there.
 
 ## What it does
 
@@ -130,7 +130,7 @@ Every variable is validated against [`meta/argument_specs.yml`](./meta/argument_
 
 | Variable | Default | Description |
 |---|---|---|
-| `satellite_content_upload_promotions` | `[]` | Each with `content_view`, `from` (the environment whose version is promoted) and `to` (a list of environments). |
+| `satellite_content_upload_promotions` | `[]` | Each with `content_view`, the version to promote as either `from` (the environment whose version is promoted) or `version` (a number, such as `3.0`), `to` (a list of environments), and optionally `force` (see [Rolling back](#rolling-back)) and `description` (replaces the version's description, for example with the test summary that cleared it). |
 
 The `promote` entry point also uses the connection variables.
 
@@ -165,6 +165,20 @@ satellite_content_upload_promotions:
 ```
 
 **Separate test and production Satellites.** Run `main` against the test Satellite, test, then run `main` again with the same files against the production one. The checksum check proves production gets exactly the file that was tested.
+
+### Rolling back
+
+Uploading an older package publishes a new version that still holds the newer one, since a repository keeps what was uploaded to it. To make the newer package unavailable again, promote the earlier content view version back by its number. Library and the earlier environments have moved on to newer versions, so Satellite refuses the promotion unless it is forced:
+
+```yaml
+satellite_content_upload_promotions:
+  - content_view: Microsoft el9
+    version: "3.0"
+    to: [Test]
+    force: true
+```
+
+Find the number on the content view's Versions tab, or with `hammer content-view version list --content-view "Microsoft el9"`.
 
 ## Examples
 

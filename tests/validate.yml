@@ -39,3 +39,19 @@
               - "'satellite_content_upload_publish' in ansible_failed_result.msg | default('')
                  or 'satellite_content_upload_publish' in (ansible_failed_result.argument_errors | default([]) | join(' '))"
             quiet: true
+
+- name: Refuse a promotion that names its version both ways, or neither
+  hosts: localhost
+  gather_facts: false
+  vars:
+    satellite_content_upload_server_url: https://satellite.example.com
+    satellite_content_upload_organization: Example Org
+  tasks:
+    - name: Try each bad promotion
+      ansible.builtin.include_tasks: validate_promotion.yml
+      loop:
+        - { content_view: Microsoft el9, from: Test, version: "3.0", to: [Production] }
+        - { content_view: Microsoft el9, to: [Production] }
+      loop_control:
+        loop_var: __validate_promotion
+        label: "{{ __validate_promotion.keys() | list | join(', ') }}"

@@ -24,6 +24,11 @@
       - content_view: Microsoft el9
         from: Test
         to: [Production]
+      - content_view: Microsoft el9
+        version: "3.0"
+        to: [Test]
+        force: true
+        description: Tested on el9, 40 checks passed
   tasks:
     - name: Upload and publish
       ansible.builtin.include_role:

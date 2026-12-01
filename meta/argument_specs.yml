@@ -105,10 +105,14 @@ argument_specs:
       satellite_content_upload_ca_path: *ca_path
       satellite_content_upload_organization: *organization
       satellite_content_upload_promotions:
-        description: The promotions.
+        description: The promotions, each naming the version to promote by from or by version.
         type: list
         elements: dict
         default: []
+        mutually_exclusive:
+          - [from, version]
+        required_one_of:
+          - [from, version]
         options:
           content_view:
             description: Content view name.
@@ -117,9 +121,21 @@ argument_specs:
           from:
             description: The lifecycle environment whose version is promoted.
             type: str
-            required: true
+          version:
+            description: The version to promote, by number, such as 3.0.
+            type: str
           to:
             description: Lifecycle environments to promote it to.
             type: list
             elements: str
             required: true
+          force:
+            description:
+              - Promote even when the environment before each target in the lifecycle path does not
+                hold the version. Needed to promote an earlier version back for a rollback, since
+                Library and the earlier environments have moved on to newer versions.
+            type: bool
+            default: false
+          description:
+            description: A new description for the version, such as the test summary that cleared it.
+            type: str

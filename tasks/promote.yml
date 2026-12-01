@@ -6,7 +6,9 @@
 #       name: libre_devops.satellite_content_upload
 #       tasks_from: promote
 #
-# Idempotent: the version already in the target environments changes nothing.
+# Each promotion takes the version in an environment (from), or a version by number (version),
+# such as an earlier one back to Test for a rollback. Idempotent: the version already in the
+# target environments changes nothing.
 
 - name: Promote content view versions
   module_defaults:
@@ -18,11 +20,55 @@
       ca_path: "{{ satellite_content_upload_ca_path | default(omit, true) }}"
       organization: "{{ satellite_content_upload_organization | default(omit, true) }}"
   block:
-    - name: Promote the version in each source environment
+    - name: Promote each content view version
       theforeman.foreman.content_view_version:
         content_view: "{{ item.content_view }}"
-        current_lifecycle_environment: "{{ item.from }}"
+        version: "{{ item.version | default(omit) }}"
+        current_lifecycle_environment: "{{ item.from | default(omit) }}"
         lifecycle_environments: "{{ item.to }}"
+        force_promote: "{{ item.force | default(false) }}"
       loop: "{{ satellite_content_upload_promotions }}"
       loop_control:
-        label: "{{ item.content_view }}: {{ item.from }} to {{ item.to | join(', ') }}"
+        label: >-
+          {{ item.content_view }}: {{ ('version ' ~ item.version) if item.version is defined else item.from }}
+          to {{ item.to | join(', ') }}
+
+    # The module sets a description only when it publishes a version, so a promotion's description
+    # goes through Katello's API: after the promotion, the version is the one in the first target.
+    - name: List the versions of each content view whose promotion has a description
+      theforeman.foreman.content_view_version_info:
+        content_view: "{{ item.content_view }}"
+      loop: "{{ satellite_content_upload_promotions | selectattr('description', 'defined') | list }}"
+      loop_control:
+        label: "{{ item.content_view }}"
+      register: __satellite_content_upload_described
+
+- name: Describe each promoted version
+  ansible.builtin.uri:
+    url: "{{ __satellite_content_upload_url }}/katello/api/content_view_versions/{{ __satellite_content_upload_version.id }}"
+    method: PUT
+    body_format: json
+    body:
+      description: "{{ item.item.description }}"
+    url_username: "{{ satellite_content_upload_username | default(lookup('ansible.builtin.env', 'FOREMAN_USERNAME'), true) }}"
+    url_password: "{{ satellite_content_upload_password | default(lookup('ansible.builtin.env', 'FOREMAN_PASSWORD'), true) }}"
+    force_basic_auth: true
+    validate_certs: "{{ satellite_content_upload_validate_certs }}"
+    ca_path: "{{ satellite_content_upload_ca_path | default(lookup('ansible.builtin.env', 'FOREMAN_CA_PATH'), true) | default(omit, true) }}"
+  vars:
+    __satellite_content_upload_url: >-
+      {{ satellite_content_upload_server_url | default(lookup('ansible.builtin.env', 'FOREMAN_SERVER_URL'), true) | regex_replace('/+$', '') }}
+    __satellite_content_upload_version: >-
+      {%- set found = namespace(version={}) -%}
+      {%- for version in item.content_view_versions -%}
+      {%- if (item.item.version is defined and version.version | string == item.item.version | string)
+             or (item.item.version is not defined and item.item.to[0] in version.environments | map(attribute='name')) -%}
+      {%- set found.version = version -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ found.version }}
+  loop: "{{ __satellite_content_upload_described.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.content_view }} {{ __satellite_content_upload_version.version | default('?') }}"
+  when: __satellite_content_upload_version.description | default('') != item.item.description
+  changed_when: true
